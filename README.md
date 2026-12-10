@@ -66,7 +66,7 @@ Proprietary organizational knowledge and private project configurations remain s
 
 DevForge combines decentralized plugin development with centrally governed distribution.
 
-Engineering teams develop and maintain reusable plugins and standalone skills within their own workspaces. Plugins supply project-wide capabilities such as MCP servers and hooks, and can bundle skills. Standalone skills can be selected project-wide or for individual repository paths through named Marketplace profiles.
+Engineering teams develop and maintain reusable plugins and standalone skills within their own workspaces. Plugins supply project-wide capabilities such as MCP servers and hooks, and can bundle skills. Standalone skills can be selected project-wide or for individual repository paths. The framework also defines named Marketplace skill profiles for reusable selections.
 
 Approved, independently versioned plugin releases and installable skills are published to a central Marketplace and made available to managed projects. Private project configuration may add project-specific skills at either scope.
 
@@ -115,19 +115,22 @@ Each organization retains ownership of its standards, plugins, and project confi
 
 ### Set Up Development Environments
 
-[DevForge AgentCtl](https://github.com/bechte/devforge-agentcli) is the intended reference implementation for assembling, configuring, validating, and maintaining local DevForge environments.
+[DevForge AgentCtl](https://github.com/bechte/devforge-agentctl) is the reference CLI for assembling, configuring, validating, and maintaining local DevForge environments.
 
-Its proposed command-line interface includes:
+Create a private project configuration, bind it to a code checkout, and enter the registered workspace after enabling shell integration:
 
 ```bash
-agentctl init
-agentctl setup
+agentctl init PRIVATE_DIR
+agentctl setup PRIVATE_DIR --target CODE_DIR
+agentctl workspace load PROJECT_ID
 agentctl doctor
 agentctl update
 agentctl start codex
 ```
 
-AgentCtl manages the technical integration of configuration layers, plugins, policies, hooks, and coding agent adapters.
+The current CLI installs project-wide plugins, places standalone skills at the repository root or configured paths, composes `AGENTS.md` instructions from private templates, and prepares isolated Codex and Claude Code homes. `agentctl doctor` reports drift; `agentctl update` refreshes an existing managed checkout. `agentctl workspace list`, `info`, `cleanup`, `load`, and `unload` manage local registrations and shell sessions. Run `agentctl workspace shell-init` for bash, zsh, and PowerShell setup instructions.
+
+The broader framework specifies organization policy resolution, named Marketplace skill profiles, and conformance requirements. These are not yet enforced by AgentCtl; its current manifest selects standalone skills directly and treats `organization` as informational.
 
 For installation instructions, supported agents, and implementation details, refer to the [DevForge AgentCtl repository](https://github.com/bechte/devforge-agentctl). Its release installers install the local CLI on macOS, Linux, and Windows; subsequent updates use `agentctl upgrade`.
 
@@ -164,7 +167,7 @@ See [Agentic Software Factory](docs/SPECIFICATION.md#18-agentic-software-factory
 | [Framework Specification](docs/SPECIFICATION.md) | Detailed architecture, normative requirements, configuration contracts, and governance model. |
 | [Framework Conformance](docs/SPECIFICATION.md#19-framework-conformance) | Proposed implementation conformance profiles. |
 | [Open Architecture Decisions](docs/SPECIFICATION.md#21-open-architecture-decisions) | Outstanding technical decisions and proposed directions. |
-| [DevForge AgentCtl](https://github.com/bechte/devforge-agentcli) | Companion CLI for managed development environments. |
+| [DevForge AgentCtl](https://github.com/bechte/devforge-agentctl) | Companion CLI for managed development environments. |
 
 ## Project Status
 
