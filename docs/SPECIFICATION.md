@@ -146,7 +146,7 @@ A DevForge implementation SHOULD distinguish between the following repository ty
 |---|---|
 | Framework Repository | Public architecture, contracts, documentation, and examples. |
 | CLI Repository | Environment management and framework implementation tooling. |
-| Organization Repository | Mandatory standards, governance, and marketplace configuration. |
+| Governance Marketplace | Organization-wide profiles, instructions, hooks, and optional plugin distribution. |
 | Plugin Workspace | Development and maintenance of reusable plugins. |
 | Private Project Configuration Repository | Project-specific internal configuration. |
 | Project Repository | Deliverable software, tests, and specifications. |
@@ -155,9 +155,9 @@ A DevForge implementation SHOULD distinguish between the following repository ty
 
 ```text
 devforge-framework/
-devforge-agentcli/
+devforge-agentctl/
 
-organization-devforge/
+devforge-marketplace/
 organization-devforge-frontend/
 organization-devforge-backend/
 organization-devforge-quality/
@@ -188,28 +188,28 @@ The public framework repository contains:
 
 It MUST NOT require proprietary organizational configurations.
 
-### 5.4 Organization Repository
+### 5.4 Governance Marketplace
 
-The organization repository represents the central governance authority of a framework instance.
+An organization distributes shared AgentCtl configuration through a trusted Marketplace repository. Projects reference the Marketplace explicitly in `project.yaml`; no separate organization identifier or registry lookup is required.
 
 It SHOULD contain:
 
 ```text
-organization-devforge/
-├── organization.yaml
-├── policies/
-├── instructions/
-├── hooks/
-├── validators/
-├── integrations/
-├── marketplace/
-│   ├── catalog.yaml
-│   ├── trusted-publishers.yaml
-│   └── revocations.yaml
-└── schemas/
+devforge-marketplace/
+└── .agentctl/
+    ├── config.yaml
+    └── profiles/
+        ├── base/
+        │   ├── profile.yaml
+        │   └── AGENTS.md
+        └── react/
+            ├── profile.yaml
+            └── AGENTS.md
 ```
 
-This repository defines which requirements are mandatory and which capabilities are approved for use.
+Profiles marked `activation: forced` provide shared project-wide settings. Optional profiles can be selected for the project root or a configured path. The Marketplace MAY also contain native agent plugins. If it contains only AgentCtl configuration, the project declares `agentctl: true` and `plugins: false` for that Marketplace.
+
+The central governance authority owns the trusted Marketplace and its release process. Project manifests and private profile selections determine which sources and optional settings a project uses.
 
 ### 5.5 Plugin Workspaces
 
@@ -763,6 +763,8 @@ External plugins MUST NOT bypass organizational publication and security require
 
 A Marketplace MAY publish `.agentctl/skill-config.yaml` containing versioned, named, documented profiles. Each profile MUST list skill identities and safe paths to standalone `SKILL.md` directories in that Marketplace source. The directories MUST remain independently installable by a compatible skills installer; the profile file is a DevForge catalog and is not assumed to be understood by `npx skills add`.
 
+This standalone skill catalog is separate from the AgentCtl technology profiles in §9.10. The current AgentCtl implementation selects standalone skills directly in `project.yaml`; it does not yet resolve `.agentctl/skill-config.yaml`.
+
 An illustrative catalog is:
 
 ```yaml
@@ -781,6 +783,43 @@ profiles:
 ```
 
 Private project manifests SHOULD assign each Marketplace source a stable explicit alias for profile references such as `engineering/react`. The alias is not a native plugin Marketplace name. Native plugin selectors MUST continue to use the name returned by the corresponding agent's plugin registration. Profile references MUST resolve unambiguously to a configured, approved source and revision.
+
+### 9.10 AgentCtl Technology Profiles
+
+A project MAY set `agentctl: true` on a Marketplace declaration of type `local`, `github`, or `remote`. The Marketplace repository then MUST provide `.agentctl/config.yaml` at its root. This opt-in is independent of plugin registration. The same mechanism distributes organization-wide settings through forced profiles.
+
+Plugin registration is enabled by default. A profile-only Marketplace MAY set `plugins: false`; a declaration MUST enable at least one of plugin registration or AgentCtl profile loading. Organization-wide settings use a Marketplace with `agentctl: true` and forced profiles; the project manifest does not declare a separate organization.
+
+The current AgentCtl profile catalog uses `apiVersion: agentctl.devforge/v1` and a list of profile IDs. Each ID maps to `.agentctl/profiles/<id>/profile.yaml`. A profile declares its matching `id`, display `name`, optional `description`, and `activation: forced|optional`. It MAY declare `aiHooks`, `gitHooks`, and relative `assets`, and MAY contain an `AGENTS.md` snippet. IDs and asset paths MUST be validated; profile files and assets MUST remain inside their Marketplace source.
+
+```yaml
+# .agentctl/config.yaml
+apiVersion: agentctl.devforge/v1
+profiles: [java, nextjs]
+```
+
+```yaml
+# .agentctl/profiles/java/profile.yaml
+id: java
+name: Java
+description: Java development checks
+activation: optional
+assets: [scripts/verify.sh]
+aiHooks:
+  - id: context
+    event: SessionStart
+    command: '"$AGENTCTL_PROFILE_ROOT/scripts/verify.sh"'
+gitHooks:
+  - id: verify
+    event: pre-commit
+    command: '"$AGENTCTL_PROFILE_ROOT/scripts/verify.sh"'
+```
+
+Forced profiles MUST apply at the repository root without a project selection. Optional profiles MAY be chosen at the root or a declared project path. Git hooks from path selections MUST be rejected because Git hooks apply to the whole worktree. AI hooks from a path selection MUST run only when the agent's working directory is within that path. Profile `AGENTS.md` content is appended at the selected scope. Assets are copied into the managed checkout and exposed through `AGENTCTL_PROFILE_ROOT` during hook execution.
+
+The private project MUST persist optional profile selections and approved optional hook IDs so that teammates can assemble the same environment without rerunning the selection interface. AgentCtl uses `.agentctl/selections.yaml` in the private project for this state. Update MUST apply newly published forced profile changes and previously approved optional hooks. Newly added optional hooks MUST remain inactive until setup confirms and records them. A fresh developer MAY run `agentctl update PRIVATE_DIR --target CODE_DIR` to register and prepare a checkout from the committed private configuration.
+
+The initial AI event set is `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `PreToolUse`, `PermissionRequest`, `PostToolUse`, `PreCompact`, `PostCompact`, `SubagentStart`, `SubagentStop`, `Stop`, and `Interrupt`. The initial Git event set is `pre-commit`, `prepare-commit-msg`, `commit-msg`, `post-commit`, `pre-push`, `post-checkout`, `post-merge`, and `pre-merge-commit`. Native agents determine the precise lifecycle behavior and decision output of their AI hooks.
 
 ## 10. Governance and Ownership
 
@@ -840,58 +879,43 @@ Organizations MAY delegate these responsibilities while preserving clear account
 
 A project manifest declares the intended development environment.
 
-Illustrative example:
+Current AgentCtl manifest example:
 
 ```yaml
-apiVersion: devforge.io/v1alpha1
-kind: Project
-
-metadata:
-  id: customer-application
-
-spec:
-  organization:
-    source: organization-devforge
-
+kind: project
+apiVersion: devforge@v0.0.1
+id: customer-application
+name: Customer Application
+agents: [codex, claude-code]
+marketplaces:
+  - type: github
+    source: engineering/marketplace
+    ref: v1.4.0
+    agentctl: true
+project:
+  repository:
+    type: github
+    source: engineering/customer-application
+  specification:
+    path: openspec
+    type: openspec
   plugins:
-    - id: engineering/frontend-react
-      version: "^1.4.0"
-
-    - id: engineering/backend-spring
-      version: "^2.1.0"
-
-    - id: quality/playwright
-      version: "^1.0.0"
-
-  agents:
-    - codex
-    - claude-code
-
-  profiles:
-    - engineering/base
-
+    - id: frontend-react@engineering-marketplace
   skills:
-    - local: .agentctl/skills/domain-context
-
-  repositories:
-    - id: application
-      path: ../customer-application
-
+    - type: local
+      source: ./skills
+      name: domain-context
   paths:
     - path: frontend
-      profiles:
-        - engineering/react
       skills:
-        - local: .agentctl/skills/frontend-workflow
-
-  specifications:
-    source: repository
-    path: specs/
+        - type: github
+          source: engineering/skills
+          name: frontend-workflow
 ```
 
-Project-level profiles and standalone skills MUST apply to the repository root and its project paths. Path declarations MAY add profiles and skills; they MUST NOT remove mandatory project-level or organizational contributions. Repeated references to the same skill identity and content MUST resolve once. Conflicting identities, sources, or revisions MUST fail validation instead of silently choosing one.
+Project-level plugins apply across the checkout. Project-level standalone skills apply at the repository root and its project paths. Path declarations MAY add skills but MUST NOT remove mandatory project-level or organizational contributions. AgentCtl technology profile selections live in the private project's `.agentctl/selections.yaml`; they are not path-level plugin declarations. Repeated references to the same skill identity and content MUST resolve once. Conflicting identities, sources, or revisions MUST fail validation instead of silently choosing one.
 
-Private project skills SHOULD live under `.agentctl/skills/<name>/SKILL.md` in the private configuration repository. The manifest MAY select them for the whole project or for a repository-relative path. This private source remains separate from deliverable software artifacts. Marketplace profiles and private skills MUST use the same validated mapping and provenance checks.
+Private project skills SHOULD live under `skills/<name>/SKILL.md` in the private configuration repository. The manifest MAY select them for the whole project or for a repository-relative path. This private source remains separate from deliverable software artifacts. Marketplace profiles and private skills MUST use validated mapping and provenance checks.
 
 An existing path-specific plugin declaration MUST NOT be promoted to project scope automatically. A migration MUST identify the affected plugin and require an explicit project-level declaration, since broadening a plugin can expose its MCP servers, hooks, and bundled skills throughout the project.
 
@@ -960,6 +984,8 @@ The lockfile SHOULD additionally record:
 Publishing a new plugin version MUST NOT automatically modify every existing project environment.
 
 Normal updates SHOULD be explicitly resolved and applied.
+
+For AgentCtl technology profiles, updates MUST apply forced changes and previously approved optional hook IDs. An update MUST NOT activate a newly introduced optional hook before setup records that choice in the private project. A fresh developer MUST be able to assemble a workspace from the private project and a checkout with `agentctl update`, without repeating the lead developer's profile choices.
 
 Mandatory minimum versions and revocations MAY invalidate existing environments.
 
@@ -1074,9 +1100,11 @@ Unsupported mandatory capabilities MUST prevent compliant execution unless an in
 
 ### 13.3 DevForge AgentCtl
 
-[DevForge AgentCtl](https://github.com/bechte/devforge-agentcli) is the intended reference implementation for local environment management.
+[DevForge AgentCtl](https://github.com/bechte/devforge-agentctl) is the reference implementation for local environment management.
 
-Its responsibilities include:
+The current implementation supports private `project.yaml` manifests, project-wide native plugins, root and path-scoped standalone skills, private instruction templates, AgentCtl Marketplace technology profiles, isolated Codex and Claude Code homes, workspace management, diagnostics, and controlled updates. It does not yet resolve organizational policies, named Marketplace standalone-skill profiles, or framework conformance profiles. These remain framework requirements or proposed capabilities rather than implemented AgentCtl behavior.
+
+The reference implementation is intended to provide:
 
 - Framework configuration resolution.
 - Plugin installation.
@@ -1436,7 +1464,7 @@ The following decisions remain intentionally open:
 
 These decisions SHOULD be resolved through reference implementations and documented architecture decisions.
 
-Illustrative manifests in this specification MUST NOT be treated as finalized interoperable schemas.
+Framework-level illustrative manifests in this specification MUST NOT be treated as finalized interoperable schemas. The `devforge@v0.0.1` AgentCtl `project.yaml` example in §11.1 describes its current implementation.
 
 ## 22. Reference Repositories
 
@@ -1448,7 +1476,7 @@ Architecture, specifications, contracts, schemas, and reference examples.
 
 **DevForge AgentCtl**
 
-https://github.com/bechte/devforge-agentcli
+https://github.com/bechte/devforge-agentctl
 
 Command-line tooling for configuration resolution, plugin management, local environment assembly, validation, and managed coding agent execution.
 

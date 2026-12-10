@@ -8,7 +8,7 @@ Its long-term vision is to enable the gradual evolution from developer-driven AI
 
 ## DevForge Framework — Big Picture
 
-![DevForge Framework — Governance, Rules & Plugin Ecosystem](assets/devforge-framework-big-picture.png)
+![DevForge Framework — Governance, Rules & Knowledge Ecosystem](assets/devforge-framework-big-picture.png)
 
 DevForge enables organizations to develop engineering standards collaboratively, distribute them centrally, and apply them consistently across software projects.
 
@@ -66,7 +66,9 @@ Proprietary organizational knowledge and private project configurations remain s
 
 DevForge combines decentralized plugin development with centrally governed distribution.
 
-Engineering teams develop and maintain reusable plugins and standalone skills within their own workspaces. Plugins supply project-wide capabilities such as MCP servers and hooks, and can bundle skills. Standalone skills can be selected project-wide or for individual repository paths. The framework also defines named Marketplace skill profiles for reusable selections.
+Engineering teams develop and maintain reusable plugins and standalone skills within their own workspaces. Plugins supply project-wide capabilities such as MCP servers and hooks, and can bundle skills. Standalone skills can be selected project-wide or for individual repository paths. A Marketplace can also publish AgentCtl technology profiles under `.agentctl/`: each profile can provide an `AGENTS.md` snippet, AI hooks, Git hooks, and their scripts.
+
+Marketplaces explicitly opt in to profile loading with `agentctl: true` in the private project's `project.yaml`. Forced profiles apply to the whole project. A project lead selects optional profiles for the root or a project path in AgentCtl's terminal interface; the selection and approved optional hook IDs are saved in the private repository. Teammates can then prepare their own checkout with `agentctl update PRIVATE_DIR --target CODE_DIR`. New optional hooks require another setup selection, while forced changes are applied during update.
 
 Approved, independently versioned plugin releases and installable skills are published to a central Marketplace and made available to managed projects. Private project configuration may add project-specific skills at either scope.
 
@@ -106,7 +108,7 @@ DevForge supports native development environments and does not require container
 Organizations adopt DevForge by establishing their own framework instance:
 
 1. Define organizational engineering standards, policies, and governance responsibilities.
-2. Establish a trusted Plugin Marketplace.
+2. Establish a trusted Marketplace for shared AgentCtl profiles and optional plugins.
 3. Enable engineering teams to develop and publish reusable plugins and standalone skills.
 4. Create project configurations referencing approved plugins, skill profiles, and applicable standards.
 5. Assemble and validate managed agent environments.
@@ -128,9 +130,9 @@ agentctl update
 agentctl start codex
 ```
 
-The current CLI installs project-wide plugins, places standalone skills at the repository root or configured paths, composes `AGENTS.md` instructions from private templates, and prepares isolated Codex and Claude Code homes. `agentctl doctor` reports drift; `agentctl update` refreshes an existing managed checkout. `agentctl workspace list`, `info`, `cleanup`, `load`, and `unload` manage local registrations and shell sessions. Run `agentctl workspace shell-init` for bash, zsh, and PowerShell setup instructions.
+The current CLI installs project-wide plugins, places standalone skills at the repository root or configured paths, composes `AGENTS.md` instructions from private templates and selected Marketplace profiles, installs selected hooks, and prepares isolated Codex and Claude Code homes. Interactive `init`, `setup`, and workspace loading use terminal menus. `agentctl doctor` reports drift; `agentctl update` refreshes or bootstraps a checkout from private configuration. `agentctl workspace list`, `info`, `cleanup`, `load`, and `unload` manage local registrations and shell sessions. Run `agentctl workspace shell-init` for bash, zsh, and PowerShell setup instructions.
 
-The broader framework specifies organization policy resolution, named Marketplace skill profiles, and conformance requirements. These are not yet enforced by AgentCtl; its current manifest selects standalone skills directly and treats `organization` as informational.
+Organization-wide settings are distributed through a Marketplace declared with `agentctl: true` and forced profiles. A Marketplace containing only AgentCtl profiles uses `plugins: false`. AgentCtl also supports direct standalone skill declarations; broader named Marketplace skill profiles and conformance requirements remain part of the framework concept.
 
 For installation instructions, supported agents, and implementation details, refer to the [DevForge AgentCtl repository](https://github.com/bechte/devforge-agentctl). Its release installers install the local CLI on macOS, Linux, and Windows; subsequent updates use `agentctl upgrade`.
 
