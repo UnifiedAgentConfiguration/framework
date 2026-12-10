@@ -28,11 +28,14 @@ The keywords MUST, MUST NOT, SHOULD, SHOULD NOT, and MAY describe normative requ
 |---|---|
 | Framework | The architectural model, contracts, principles, and rules defined by DevForge. |
 | Framework Instance | An organization-specific implementation of the DevForge Framework. |
-| Marketplace | A centrally governed distribution mechanism for versioned plugins. |
+| Marketplace | A centrally governed distribution mechanism for versioned plugins and installable skills. |
 | Plugin | An independently versioned package of reusable engineering capabilities. |
 | Plugin Workspace | A repository in which one or more plugins are developed and maintained. |
 | Policy | A mandatory or optional requirement governing development activities. |
 | Skill | Reusable knowledge or instructions supporting specialized engineering tasks. |
+| Skill Profile | A named, documented group of standalone skills selected by a private project configuration. |
+| Project Scope | A contribution available throughout one managed code repository; distinct from a user's machine-wide configuration. |
+| Path Scope | A contribution selected for a repository-relative project path and its descendants. |
 | Hook | An event-driven mechanism executing a defined action or validation. |
 | Validator | A mechanism evaluating compliance with a defined requirement. |
 | Adapter | A component translating framework contracts into tool-specific configurations. |
@@ -48,7 +51,7 @@ Framework contracts MUST remain independent of individual coding agents and tech
 
 Tool-specific behavior MUST be encapsulated through adapters.
 
-Technology-specific knowledge SHOULD be distributed through plugins rather than embedded into the framework core.
+Technology-specific knowledge SHOULD be distributed through plugins or standalone skills rather than embedded into the framework core.
 
 ### 3.2 Separation of Concerns
 
@@ -69,7 +72,7 @@ Repository boundaries do not necessarily correspond to application architecture 
 
 Effective agent environments MUST be derived from explicitly declared configuration sources.
 
-Plugin versions and resolved dependencies MUST be recorded.
+Plugin versions, resolved skill sources, and their content identities MUST be recorded.
 
 Environment assembly SHOULD be deterministic for equivalent inputs.
 
@@ -265,7 +268,7 @@ flowchart TD
     E --> A2["Coding Agent B"]
 ```
 
-Plugins are reusable configuration contributions consumed by the layers. They do not constitute an independent authority layer.
+Plugins and standalone skills are reusable configuration contributions consumed by the layers. They do not constitute an independent authority layer.
 
 ### 6.1 Layer 1 — Organizational Standards
 
@@ -589,6 +592,14 @@ Security-sensitive behavior changes MUST be documented regardless of version cla
 
 Published versions MUST be immutable.
 
+### 8.6 Plugins and Standalone Skills
+
+Plugins provide capabilities for an entire managed project, such as MCP servers, hooks, validators, agents, and optionally bundled skills. A plugin MUST NOT be declared as active for only one repository path. Bundled skills share the plugin's project scope. Agent-specific adapters MAY enable or disable a plugin for the whole trusted repository when the native agent supports it; a native project setting does not imply path-specific plugin isolation.
+
+Standalone skills MAY be selected at project scope or path scope without installing a plugin. A skill profile groups such skills for selection but is not itself a plugin or an authority layer. A project MAY add private, project-specific standalone skills at either scope alongside Marketplace skills. Machine-wide personal skills are a separate scope and MUST NOT be implicitly treated as project-selected skills.
+
+An implementation MUST distinguish deterministic enforcement of declarations, source identity, installation, and mapping from behavioral guidance to an agent. Skill descriptions, `AGENTS.md`, custom agents, and hooks MUST NOT be described as a hard filesystem or capability boundary.
+
 ## 9. Central Plugin Marketplace
 
 ### 9.1 Marketplace Responsibilities
@@ -748,6 +759,29 @@ Organizations SHOULD be able to curate externally developed plugins through thei
 
 External plugins MUST NOT bypass organizational publication and security requirements.
 
+### 9.9 Skill Profiles
+
+A Marketplace MAY publish `.agentctl/skill-config.yaml` containing versioned, named, documented profiles. Each profile MUST list skill identities and safe paths to standalone `SKILL.md` directories in that Marketplace source. The directories MUST remain independently installable by a compatible skills installer; the profile file is a DevForge catalog and is not assumed to be understood by `npx skills add`.
+
+An illustrative catalog is:
+
+```yaml
+apiVersion: devforge.io/skill-config/v1
+profiles:
+  base:
+    description: Shared engineering practices
+    skills:
+      - id: architecture-review
+        path: skills/architecture-review
+  react:
+    description: React application development
+    skills:
+      - id: react-frontend
+        path: skills/react-frontend
+```
+
+Private project manifests SHOULD assign each Marketplace source a stable explicit alias for profile references such as `engineering/react`. The alias is not a native plugin Marketplace name. Native plugin selectors MUST continue to use the name returned by the corresponding agent's plugin registration. Profile references MUST resolve unambiguously to a configured, approved source and revision.
+
 ## 10. Governance and Ownership
 
 ### 10.1 Central Framework Governance
@@ -833,14 +867,33 @@ spec:
     - codex
     - claude-code
 
+  profiles:
+    - engineering/base
+
+  skills:
+    - local: .agentctl/skills/domain-context
+
   repositories:
     - id: application
       path: ../customer-application
+
+  paths:
+    - path: frontend
+      profiles:
+        - engineering/react
+      skills:
+        - local: .agentctl/skills/frontend-workflow
 
   specifications:
     source: repository
     path: specs/
 ```
+
+Project-level profiles and standalone skills MUST apply to the repository root and its project paths. Path declarations MAY add profiles and skills; they MUST NOT remove mandatory project-level or organizational contributions. Repeated references to the same skill identity and content MUST resolve once. Conflicting identities, sources, or revisions MUST fail validation instead of silently choosing one.
+
+Private project skills SHOULD live under `.agentctl/skills/<name>/SKILL.md` in the private configuration repository. The manifest MAY select them for the whole project or for a repository-relative path. This private source remains separate from deliverable software artifacts. Marketplace profiles and private skills MUST use the same validated mapping and provenance checks.
+
+An existing path-specific plugin declaration MUST NOT be promoted to project scope automatically. A migration MUST identify the affected plugin and require an explicit project-level declaration, since broadening a plugin can expose its MCP servers, hooks, and bundled skills throughout the project.
 
 ### 11.2 Organizational Requirements
 
@@ -900,6 +953,7 @@ The lockfile SHOULD additionally record:
 - Adapter compatibility.
 - Resolved transitive dependencies.
 - Trusted artifact source identities.
+- Resolved skill profiles, source revisions, content digests, scopes, and private skill identities.
 
 ### 11.4 Update Semantics
 
@@ -924,13 +978,13 @@ An environment management implementation MUST perform the following logical step
 1. Load trusted organizational configuration.
 2. Load private project configuration.
 3. Discover applicable project repository instructions.
-4. Determine required plugins.
-5. Resolve plugin dependencies and versions.
+4. Determine required project-wide plugins, skill profiles, and private skills.
+5. Resolve plugin dependencies, versions, profile references, and skill sources.
 6. Verify artifact integrity and trust.
 7. Compose applicable rules and capabilities.
 8. Validate configuration conflicts.
 9. Generate agent-specific configurations.
-10. Validate mandatory enforcement capabilities.
+10. Validate mandatory enforcement capabilities and report behavioral scoping limits.
 11. Record effective configuration provenance.
 12. Enable managed agent execution.
 
@@ -958,6 +1012,8 @@ These mechanisms MUST NOT be represented as operating-system security boundaries
 The framework SHOULD support declarative mapping of configuration contributions into tool-specific locations.
 
 Mappings MUST prevent unauthorized path traversal and unintended modification of project artifacts.
+
+Skill mappings MUST distinguish project and path scope, keep source skills immutable, and detect missing, changed, or colliding targets. Generated instructions and agent definitions MUST preserve user-owned content and MUST NOT silently overwrite tracked project files. A clean repeated assembly SHOULD produce no file changes.
 
 Generated internal configuration files MUST NOT be unintentionally included in deliverable repositories.
 
@@ -993,6 +1049,8 @@ flowchart TD
 ```
 
 Adapters MUST NOT silently discard mandatory requirements.
+
+For Codex, skills in a nested `.agents/skills/` directory are discovered when the agent starts there or below it, whereas a session started at the repository root needs a separate mapping to see those skills. A root orchestration mapping MAY expose path skills to the root session, but path descriptions, `AGENTS.md`, and custom subagents then provide behavioral routing rather than hard isolation. For Claude Code, nested `.claude/skills/` directories and supported path metadata SHOULD be used where applicable; adapters MUST document when a nested skill becomes available during a session.
 
 ### 13.2 Capability Declaration
 

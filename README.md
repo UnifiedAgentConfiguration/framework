@@ -2,7 +2,7 @@
 
 **A technology-agnostic framework for standardized, governed, and scalable AI-assisted software development.**
 
-DevForge establishes a common foundation for engineering teams working with AI coding agents. It combines distributed engineering knowledge, centralized governance, reusable plugins, and reproducible development environments.
+DevForge establishes a common foundation for engineering teams working with AI coding agents. It combines distributed engineering knowledge, centralized governance, reusable plugins and standalone skills, and reproducible development environments.
 
 Its long-term vision is to enable the gradual evolution from developer-driven AI-assisted engineering towards an agentic Software Factory.
 
@@ -46,8 +46,8 @@ DevForge introduces three configuration layers that are combined into a consiste
 
 | Layer | Responsibility |
 |---|---|
-| **1 — Organizational Standards** | Organization-wide policies, mandatory plugins, engineering standards, and security requirements. |
-| **2 — Private Project Configuration** | Technology stack selection, plugin versions, project-specific rules, and integrations. |
+| **1 — Organizational Standards** | Organization-wide policies, mandatory plugins and skills, engineering standards, and security requirements. |
+| **2 — Private Project Configuration** | Project-wide plugins, selected skill profiles, private project skills, project paths, and integrations. |
 | **3 — Project Repository** | Application code, automated tests, living specifications, and additional project-level instructions. |
 
 Each layer contributes to the effective configuration while preserving its ownership, scope, and authority.
@@ -66,9 +66,9 @@ Proprietary organizational knowledge and private project configurations remain s
 
 DevForge combines decentralized plugin development with centrally governed distribution.
 
-Engineering teams develop and maintain reusable plugins within their own workspaces. These plugins package technology-specific knowledge and capabilities, including skills, instructions, agent definitions, hooks, and validators.
+Engineering teams develop and maintain reusable plugins and standalone skills within their own workspaces. Plugins supply project-wide capabilities such as MCP servers and hooks, and can bundle skills. Standalone skills can be selected project-wide or for individual repository paths through named Marketplace profiles.
 
-Approved, independently versioned plugin releases are published to a central Marketplace and made available to managed projects.
+Approved, independently versioned plugin releases and installable skills are published to a central Marketplace and made available to managed projects. Private project configuration may add project-specific skills at either scope.
 
 Organizations can operate their own private marketplaces, curate external plugins, and establish publication and approval requirements without exposing proprietary engineering knowledge.
 
@@ -84,7 +84,7 @@ The Marketplace is a logical framework component and can be implemented using ex
 
 DevForge separates personal AI configurations from managed, project-specific agent environments.
 
-Organizational standards, approved plugins, private project configurations, and project-level instructions are assembled into a dedicated configuration context.
+Organizational standards, approved plugins and skills, private project configurations, and project-level instructions are assembled into a dedicated configuration context.
 
 Versioned artifacts, manifests, and lockfiles establish a reproducible baseline. Agent-specific adapters translate this baseline into the configuration mechanisms supported by individual coding agents.
 
@@ -107,8 +107,8 @@ Organizations adopt DevForge by establishing their own framework instance:
 
 1. Define organizational engineering standards, policies, and governance responsibilities.
 2. Establish a trusted Plugin Marketplace.
-3. Enable engineering teams to develop and publish reusable plugins.
-4. Create project configurations referencing approved plugins and applicable standards.
+3. Enable engineering teams to develop and publish reusable plugins and standalone skills.
+4. Create project configurations referencing approved plugins, skill profiles, and applicable standards.
 5. Assemble and validate managed agent environments.
 
 Each organization retains ownership of its standards, plugins, and project configurations.
@@ -129,7 +129,7 @@ agentctl start codex
 
 AgentCtl manages the technical integration of configuration layers, plugins, policies, hooks, and coding agent adapters.
 
-For installation instructions, supported agents, and implementation details, refer to the [DevForge AgentCtl repository](https://github.com/bechte/devforge-agentcli).
+For installation instructions, supported agents, and implementation details, refer to the [DevForge AgentCtl repository](https://github.com/bechte/devforge-agentctl). Its release installers install the local CLI on macOS, Linux, and Windows; subsequent updates use `agentctl upgrade`.
 
 ### Apply DevForge in Software Projects
 
